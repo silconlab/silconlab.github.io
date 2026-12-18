@@ -7,13 +7,19 @@
  * - Asynchronous In-Page Consultation Form Handler (No Mailto Popup!)
  */
 
-document.addEventListener('DOMContentLoaded', () => {
-  initHeroSlider();
-  initHeaderScroll();
-  initMobileMenu();
-  initCaseFilters();
-  initConsultationForm();
-});
+function initSilconApp() {
+  try { initHeroSlider(); } catch (e) { console.warn('Hero init:', e); }
+  try { initHeaderScroll(); } catch (e) { console.warn('Header init:', e); }
+  try { initMobileMenu(); } catch (e) { console.warn('Menu init:', e); }
+  try { initCaseFilters(); } catch (e) { console.warn('Case init:', e); }
+  try { initConsultationForm(); } catch (e) { console.warn('Form init:', e); }
+  try { initPrivacyModal(); } catch (e) { console.warn('Privacy init:', e); }
+}
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initSilconApp);
+} else {
+  initSilconApp();
+}
 
 /* ==========================================================================
    1. Dynamic Hero Background Crossfade Controller
@@ -295,7 +301,7 @@ function setupPlanSelection() {
     serviceSelect.addEventListener('change', () => {
       const val = serviceSelect.value;
       const selectedOption = serviceSelect.options[serviceSelect.selectedIndex];
-      if (val === '전체 상담') {
+      if (val === '전체 맞춤 상담 필요') {
         resetPlanSelection();
       } else {
         showPlanBanner(selectedOption.text);
@@ -310,6 +316,7 @@ function applyPlanSelection(planValue, customTitle, customBtnText, customPlaceho
   const submitBtnText = document.getElementById('submitBtnText');
   const messageArea = document.getElementById('message');
 
+  clearAllFieldErrors();
   if (serviceSelect && planValue) {
     serviceSelect.value = planValue;
   }
@@ -326,28 +333,25 @@ function applyPlanSelection(planValue, customTitle, customBtnText, customPlaceho
     messageArea.placeholder = customPlaceholder;
   }
 
-  const optText = serviceSelect ? serviceSelect.options[serviceSelect.selectedIndex].text : planValue;
-  showPlanBanner(optText);
-}
-
-function showPlanBanner(planText) {
-  const bannerWrap = document.getElementById('planBannerWrap');
-  const nameEl = document.getElementById('selectedPlanName');
-  if (bannerWrap && nameEl) {
-    nameEl.textContent = planText;
-    bannerWrap.style.display = 'block';
+  if (serviceSelect) {
+    serviceSelect.classList.remove('is-highlighted');
+    void serviceSelect.offsetWidth;
+    serviceSelect.classList.add('is-highlighted');
+    clearTimeout(serviceSelect._hlTimer);
+    serviceSelect._hlTimer = setTimeout(() => {
+      serviceSelect.classList.remove('is-highlighted');
+    }, 1500);
   }
 }
 
 window.resetPlanSelection = function() {
-  const bannerWrap = document.getElementById('planBannerWrap');
   const serviceSelect = document.getElementById('serviceInterest');
   const formTitle = document.getElementById('formTitle');
   const submitBtnText = document.getElementById('submitBtnText');
   const messageArea = document.getElementById('message');
 
-  if (bannerWrap) bannerWrap.style.display = 'none';
-  if (serviceSelect) serviceSelect.value = '전체 상담';
+  clearAllFieldErrors();
+  if (serviceSelect) serviceSelect.value = '전체 맞춤 상담 필요';
   if (formTitle) formTitle.textContent = '15분 무료 사전 미팅 / 견적 신청';
   if (submitBtnText) submitBtnText.textContent = '상담 신청서 제출하기';
   if (messageArea) messageArea.placeholder = '현재 겪고 계신 인사/조직 상의 문제나 문의 내용을 자유롭게 적어주세요.';
@@ -356,52 +360,98 @@ window.resetPlanSelection = function() {
 /* --------------------------------------------------------------------------
    Live Validation & Auto-hyphenation setup
    -------------------------------------------------------------------------- */
+function clearFieldError(groupId, errId) {
+  const group = document.getElementById(groupId);
+  const err = document.getElementById(errId);
+  if (group) group.classList.remove('has-error');
+  if (err) err.textContent = '';
+}
+
+function clearAllFieldErrors() {
+  clearFieldError('groupCompanyName', 'errorCompanyName');
+  clearFieldError('groupContactPerson', 'errorContactPerson');
+  clearFieldError('groupEmployeeCount', 'errorEmployeeCount');
+  clearFieldError('groupPhone', 'errorPhone');
+  clearFieldError('groupEmail', 'errorEmail');
+  clearFieldError('privacyConsentWrap', 'errorPrivacyConsent');
+  const pw = document.querySelector('.privacy-consent-wrap');
+  if (pw) pw.classList.remove('has-error');
+}
+
 function setupFieldValidation() {
   const phoneInput = document.getElementById('phone');
   const nameInput = document.getElementById('contactPerson');
   const compInput = document.getElementById('companyName');
   const emailInput = document.getElementById('email');
   const empInput = document.getElementById('employeeCount');
+  const privacyInput = document.getElementById('privacyConsent');
+  const serviceSelect = document.getElementById('serviceInterest');
 
   if (phoneInput) {
     phoneInput.addEventListener('input', (e) => {
-      const formatted = formatKoreanPhoneNumber(e.target.value);
-      e.target.value = formatted;
-      if (formatted.length >= 10) validateField('phone');
+      e.target.value = formatKoreanPhoneNumber(e.target.value);
+      const grp = document.getElementById('groupPhone');
+      if (grp && grp.classList.contains('has-error')) validateField('phone');
     });
-    phoneInput.addEventListener('blur', () => validateField('phone'));
+    phoneInput.addEventListener('blur', () => {
+      if (phoneInput.value.trim().length > 0) validateField('phone');
+    });
   }
 
   if (nameInput) {
     nameInput.addEventListener('input', () => {
-      if (nameInput.value.trim().length >= 2) validateField('name');
+      const grp = document.getElementById('groupContactPerson');
+      if (grp && grp.classList.contains('has-error')) validateField('name');
     });
-    nameInput.addEventListener('blur', () => validateField('name'));
+    nameInput.addEventListener('blur', () => {
+      if (nameInput.value.trim().length > 0) validateField('name');
+    });
   }
 
   if (compInput) {
     compInput.addEventListener('input', () => {
-      if (compInput.value.trim().length >= 2) validateField('company');
+      const grp = document.getElementById('groupCompanyName');
+      if (grp && grp.classList.contains('has-error')) validateField('company');
     });
-    compInput.addEventListener('blur', () => validateField('company'));
+    compInput.addEventListener('blur', () => {
+      if (compInput.value.trim().length > 0) validateField('company');
+    });
   }
 
   if (emailInput) {
-    emailInput.addEventListener('blur', () => validateField('email'));
     emailInput.addEventListener('input', () => {
-      if (emailInput.value.includes('@') && emailInput.value.includes('.')) validateField('email');
+      const grp = document.getElementById('groupEmail');
+      if (grp && grp.classList.contains('has-error')) validateField('email');
+    });
+    emailInput.addEventListener('blur', () => {
+      if (emailInput.value.trim().length > 0) validateField('email');
     });
   }
 
   if (empInput) {
-    empInput.addEventListener('change', () => validateField('employees'));
+    empInput.addEventListener('change', () => {
+      const grp = document.getElementById('groupEmployeeCount');
+      if (grp && grp.classList.contains('has-error')) validateField('employees');
+      else if (empInput.value) validateField('employees');
+    });
+  }
+
+  if (privacyInput) {
+    privacyInput.addEventListener('change', () => {
+      const pw = privacyInput.closest('.privacy-consent-wrap');
+      if (pw && pw.classList.contains('has-error')) validateField('privacy');
+    });
+  }
+
+  if (serviceSelect) {
+    serviceSelect.addEventListener('change', () => clearAllFieldErrors());
   }
 }
 
 function formatKoreanPhoneNumber(value) {
   const raw = value.replace(/[^0-9]/g, '');
   if (!raw) return '';
-  
+
   if (raw.startsWith('02')) {
     if (raw.length <= 2) return raw;
     if (raw.length <= 5) return raw.replace(/(\d{2})(\d+)/, '$1-$2');
@@ -423,7 +473,7 @@ function validateField(type) {
     const comp = document.getElementById('companyName');
     const group = document.getElementById('groupCompanyName');
     const err = document.getElementById('errorCompanyName');
-    const val = comp.value.trim();
+    const val = comp ? comp.value.trim() : '';
     if (val.length < 2) {
       if (group) group.classList.add('has-error');
       if (err) err.textContent = '회사명 또는 상호(2자 이상)를 입력해 주세요.';
@@ -438,12 +488,12 @@ function validateField(type) {
     const name = document.getElementById('contactPerson');
     const group = document.getElementById('groupContactPerson');
     const err = document.getElementById('errorContactPerson');
-    const val = name.value.trim();
+    const val = name ? name.value.trim() : '';
     const hasLetters = /[가-힣a-zA-Z]/.test(val);
     const isPureDigits = /^\d+$/.test(val);
     if (val.length < 2 || isPureDigits || !hasLetters) {
       if (group) group.classList.add('has-error');
-      if (err) err.textContent = '담당자 성함(한글 또는 영문 2자 이상)을 정확히 입력해 주세요. (숫자만 입력 불가)';
+      if (err) err.textContent = '담당자 성함(한글 또는 영문 2자 이상)을 정확히 입력해 주세요.';
       return false;
     }
     if (group) group.classList.remove('has-error');
@@ -455,7 +505,7 @@ function validateField(type) {
     const emp = document.getElementById('employeeCount');
     const group = document.getElementById('groupEmployeeCount');
     const err = document.getElementById('errorEmployeeCount');
-    if (!emp.value) {
+    if (!emp || !emp.value) {
       if (group) group.classList.add('has-error');
       if (err) err.textContent = '임직원 규모를 선택해 주세요.';
       return false;
@@ -469,9 +519,9 @@ function validateField(type) {
     const phone = document.getElementById('phone');
     const group = document.getElementById('groupPhone');
     const err = document.getElementById('errorPhone');
-    const val = phone.value.trim();
+    const val = phone ? phone.value.trim() : '';
     const digits = val.replace(/[^0-9]/g, '');
-    
+
     if (/^1[5-8]\d{2}/.test(digits)) {
       if (digits.length === 8) {
         if (group) group.classList.remove('has-error');
@@ -491,7 +541,7 @@ function validateField(type) {
     }
 
     if (group) group.classList.add('has-error');
-    if (err) err.textContent = '올바른 연락처 번호(예: 010-1234-5678 또는 지역번호)를 정확히 입력해 주세요.';
+    if (err) err.textContent = '올바른 연락처 번호(예: 010-1234-5678 또는 지역번호)를 입력해 주세요.';
     return false;
   }
 
@@ -499,7 +549,7 @@ function validateField(type) {
     const email = document.getElementById('email');
     const group = document.getElementById('groupEmail');
     const err = document.getElementById('errorEmail');
-    const val = email.value.trim();
+    const val = email ? email.value.trim() : '';
     const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
     if (!val || !emailRegex.test(val)) {
       if (group) group.classList.add('has-error');
@@ -507,6 +557,20 @@ function validateField(type) {
       return false;
     }
     if (group) group.classList.remove('has-error');
+    if (err) err.textContent = '';
+    return true;
+  }
+
+  if (type === 'privacy') {
+    const privacy = document.getElementById('privacyConsent');
+    const wrap = privacy ? privacy.closest('.privacy-consent-wrap') : null;
+    const err = document.getElementById('errorPrivacyConsent');
+    if (privacy && !privacy.checked) {
+      if (wrap) wrap.classList.add('has-error');
+      if (err) err.textContent = '개인정보 수집·이용에 동의해 주세요.';
+      return false;
+    }
+    if (wrap) wrap.classList.remove('has-error');
     if (err) err.textContent = '';
     return true;
   }
@@ -520,13 +584,22 @@ function validatePrimaryForm() {
   const e = validateField('employees');
   const p = validateField('phone');
   const m = validateField('email');
+  const pv = validateField('privacy');
 
-  if (!c) { document.getElementById('companyName').focus(); return false; }
-  if (!n) { document.getElementById('contactPerson').focus(); return false; }
-  if (!e) { document.getElementById('employeeCount').focus(); return false; }
-  if (!p) { document.getElementById('phone').focus(); return false; }
-  if (!m) { document.getElementById('email').focus(); return false; }
+  const firstInvalid =
+    (!c && document.getElementById('companyName')) ||
+    (!n && document.getElementById('contactPerson')) ||
+    (!e && document.getElementById('employeeCount')) ||
+    (!p && document.getElementById('phone')) ||
+    (!m && document.getElementById('email')) ||
+    (!pv && document.getElementById('privacyConsent')) ||
+    null;
 
+  if (firstInvalid) {
+    firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    firstInvalid.focus({ preventScroll: true });
+    return false;
+  }
   return true;
 }
 
@@ -570,7 +643,7 @@ window.showPrimaryForm = function(isEdit = false) {
     document.getElementById('employeeCount').value = inquiryState.primary.employees || '';
     document.getElementById('phone').value = inquiryState.primary.phone || '';
     document.getElementById('email').value = inquiryState.primary.email || '';
-    document.getElementById('serviceInterest').value = inquiryState.primary.service || '전체 상담';
+    document.getElementById('serviceInterest').value = inquiryState.primary.service || '전체 맞춤 상담 필요';
     document.getElementById('message').value = inquiryState.primary.message || '';
 
     if (formTitle) formTitle.textContent = '상담 신청 내용 수정';
@@ -598,12 +671,10 @@ window.showPrimaryForm = function(isEdit = false) {
 window.renderSuccessState = function() {
   const primaryForm = document.getElementById('consultationForm');
   const successWrap = document.getElementById('successStateWrap');
-  const bannerWrap = document.getElementById('planBannerWrap');
 
   if (!successWrap || !inquiryState.primary) return;
 
   if (primaryForm) primaryForm.style.display = 'none';
-  if (bannerWrap) bannerWrap.style.display = 'none';
   successWrap.style.display = 'block';
 
   const primary = inquiryState.primary;
@@ -651,7 +722,7 @@ window.renderSuccessState = function() {
       <!-- 접수 후 안내 (단일 문장 박스 - 줄바꿈 깨짐 완전 방지) -->
       <div class="success-notice-box">
         <i class="fa-solid fa-clock-rotate-left"></i>
-        <span>접수 후 <strong>24시간 이내</strong>에 대표 컨설턴트가 기재해 주신 연락처로 일정 조율 안내를 드립니다.</span>
+        <span>접수 후 <strong>2영업일 이내</strong>에 실컨 담당자가 기재해 주신 연락처로 일정 조율 안내를 드립니다.</span>
       </div>
 
       <!-- 액션 버튼 (수정 & 카카오톡 실시간 상담) -->
@@ -682,4 +753,28 @@ function escapeHtml(str) {
   return String(str).replace(/[&<>'"]/g, 
     tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
   );
+}
+
+
+/* Privacy Policy Inline Modal (v26) */
+function initPrivacyModal() {
+  const modal = document.getElementById('privacyModal');
+  if (!modal) return;
+  const openers = document.querySelectorAll('[data-open-privacy]');
+  const closers = document.querySelectorAll('[data-close-privacy]');
+  function openModal(e) {
+    if (e) e.preventDefault();
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeModal() {
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+  }
+  openers.forEach(el => el.addEventListener('click', openModal));
+  closers.forEach(el => el.addEventListener('click', closeModal));
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modal.classList.contains('is-open')) closeModal(); });
 }

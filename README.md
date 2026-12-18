@@ -1,12 +1,13 @@
-# SILCONLAB 공식 웹사이트 (v25 컨택 신뢰 문구 완성 빌드)
+# SILCON (주식회사 실컨) Official Website — v26
 
-주식회사 실컨(SILCON)의 공식 반응형 비즈니스 웹사이트 v25 배포 패키지입니다.
+GitHub Pages deployable multi-file build packaged from the approved v26/v27 UX preview.
 
-## v25 주요 개선 내역
-1. **신뢰 안내 문구의 전면적 가치 지향 개편 ('계약' 언급 완전 배제)**:
-   - 방어적이거나 부담을 줄 수 있는 '계약' 관련 언급을 일체 제외
-   - 대표님께서 제안해주신 최적의 B2B 컨설팅 가치 제안 반영:
-     - **`기업 현황 진단 및 개선 방향 제시`**
-     - 세부 설명: *"현재 기업이 직면한 인사·조직 문제를 함께 살펴보고, 기업의 상황에 맞는 실질적인 개선 방향을 제시합니다."*
-2. **캐시 버스터 갱신 (`?v=25`)**:
-   - 브라우저 캐시 우회 및 갱신 보장
+## Structure
+- `index.html` — Main landing page (SEO meta, Open Graph, JSON-LD, official inline vector logo, `#privacyModal`, unified consultation form)
+- `css/style.css` — Minified single-block stylesheet with responsive layout, neutral card defaults, hover/focus highlight states, custom visible privacy checkbox, and dropdown highlight pulse
+- `js/main.js` — Hero slider, mobile nav, case filter, per-field blur/input + full 6-field submit validation, dropdown pulse, privacy modal, and Google Sheet Web App submission
+- `.github/workflows/deploy.yml` — GitHub Pages deployment workflow (carried over from v25)
+- `.gitignore` — Repository ignore rules (carried over from v25)
+
+## Pre-Deploy Note
+- Replace placeholder `https://silconlab.com/assets/og-silcon.png` in `index.html` once the final OG image is hosted.
