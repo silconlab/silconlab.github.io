@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>수신거부 | SILCON</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --accent: #111827;
+      --accent-hover: #374151;
+      --border: #e5e7eb;
+      --error: #b91c1c;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 40px 32px;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(17, 24, 39, 0.06);
+    }
+    .brand {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+    .icon {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 20px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      background: #f3f4f6;
+      color: var(--text);
+    }
+    .icon.done { background: #ecfdf5; color: #059669; }
+    .icon.error { background: #fef2f2; color: var(--error); }
+    .spinner {
+      width: 24px;
+      height: 24px;
+      border: 2.5px solid #e5e7eb;
+      border-top-color: var(--text);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    h1 {
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.4;
+      margin-bottom: 10px;
+    }
+    p {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+    .meta {
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .btn {
+      display: inline-block;
+      margin-top: 28px;
+      padding: 12px 24px;
+      background: var(--accent);
+      color: #ffffff;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      border-radius: 10px;
+      transition: background 0.15s ease;
+    }
+    .btn:hover { background: var(--accent-hover); }
+  </style>
+</head>
+<body>
+  <main class="card" role="status" aria-live="polite">
+    <div class="brand">SILCON</div>
+    <div id="icon" class="icon"><div class="spinner"></div></div>
+    <h1 id="title">수신거부 처리 중입니다...</h1>
+    <p id="desc">잠시만 기다려 주세요.</p>
+    <p id="meta" class="meta" hidden></p>
+    <a class="btn" href="https://silconlab.com/">SILCON 홈페이지로 이동</a>
+  </main>
+
+  <script>
+    (function () {
+      const ENDPOINT = 'https://script.google.com/macros/s/AKfycbzWnh1pD0dAJAAqcpGFAFHRv_w4aAf03WH4P-nXHJ-enXFN2Jz6_PEF6hZddQIsNvvCtQ/exec';
+      const iconEl = document.getElementById('icon');
+      const titleEl = document.getElementById('title');
+      const descEl = document.getElementById('desc');
+      const metaEl = document.getElementById('meta');
+
+      function showState(type, title, desc, meta) {
+        iconEl.className = 'icon' + (type === 'done' ? ' done' : type === 'error' ? ' error' : '');
+        iconEl.textContent = type === 'done' ? '✓' : '!';
+        titleEl.textContent = title;
+        descEl.textContent = desc;
+        if (meta) {
+          metaEl.textContent = meta;
+          metaEl.hidden = false;
+        }
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const token = (params.get('t') || '').trim();
+
+      if (!/^[a-f0-9]{64}$/.test(token)) {
+        showState(
+          'error',
+          '유효한 수신거부 링크가 아닙니다.',
+          '메일에 포함된 수신거부 링크를 다시 확인해 주세요.'
+        );
+        return;
+      }
+
+      const url = ENDPOINT + '?t=' + encodeURIComponent(token) + '&auto=1';
+
+      fetch(url, { method: 'GET', cache: 'no-store', redirect: 'follow' })
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.json();
+        })
+        .then(function (data) {
+          if (data && data.ok) {
+            showState(
+              'done',
+              '수신거부가 완료되었습니다.',
+              '주식회사 실컨 광고 메일 수신거부가 정상 처리되었습니다.',
+              data.date ? '요청일: ' + data.date : ''
+            );
+          } else {
+            showState(
+              'error',
+              '유효한 수신거부 링크가 아닙니다.',
+              '이미 만료되었거나 잘못된 링크입니다.'
+            );
+          }
+        })
+        .catch(function () {
+          // CORS 환경 제한 등 예외 시 리다이렉트 호환 no-cors 백업 호출
+          fetch(url, { method: 'GET', mode: 'no-cors', cache: 'no-store', redirect: 'follow' })
+            .then(function () {
+              showState(
+                'done',
+                '수신거부가 완료되었습니다.',
+                '주식회사 실컨 광고 메일 수신거부 요청이 접수되었습니다.'
+              );
+            })
+            .catch(function () {
+              showState(
+                'error',
+                '지금은 요청을 처리할 수 없습니다.',
+                '잠시 후 다시 시도해 주세요.'
+              );
+            });
+        });
+    })();
+  </script>
+</body>
+</html>
